@@ -1,54 +1,60 @@
-import { useEffect } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import { BrowserRouter, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { Toaster } from "@/components/ui/sonner";
+import { SiteProvider } from "@/context/SiteContext";
+import { Header } from "@/components/site/Header";
+import { Footer } from "@/components/site/Footer";
+import { MobileBar } from "@/components/site/MobileBar";
+import { QuoteDialog } from "@/components/site/QuoteDialog";
+import { SmoothScroll } from "@/components/site/SmoothScroll";
+import { ChatWidget } from "@/components/chat/ChatWidget";
+import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
+import Home from "@/pages/Home";
+import Products from "@/pages/Products";
+import Contact from "@/pages/Contact";
+import Admin from "@/pages/Admin";
+import { SignInPage, SignUpPage } from "@/pages/AuthPages";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
+const Shell = () => {
+  const { pathname } = useLocation();
+  const isTeam = /^\/(admin|sign-in|sign-up)/.test(pathname);
   return (
-    // The marker attribute below lets the platform probe detect the stock splash — remove it with this page
-    <div data-emergent-splash>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
+    <>
+      <SmoothScroll />
+      <Header />
+      <main className="pt-[72px]"><Outlet /></main>
+      <Footer />
+      {!isTeam && <MobileBar />}
+      {!isTeam && <ChatWidget />}
+      <QuoteDialog />
+    </>
   );
 };
+
+const Team = () => (
+  <ClerkAuthProvider><Outlet /></ClerkAuthProvider>
+);
 
 function App() {
   return (
     <div className="App">
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
+        <SiteProvider>
+          <Routes>
+            <Route element={<Shell />}>
+              <Route path="/" element={<Home />} />
+              <Route path="/products" element={<Products />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route element={<Team />}>
+                <Route path="/admin" element={<Admin />} />
+                <Route path="/sign-in/*" element={<SignInPage />} />
+                <Route path="/sign-up/*" element={<SignUpPage />} />
+              </Route>
+              <Route path="*" element={<Home />} />
+            </Route>
+          </Routes>
+          <Toaster position="top-center" />
+        </SiteProvider>
       </BrowserRouter>
     </div>
   );

@@ -1,0 +1,33 @@
+# Sarusha Technologies — Website Redesign PRD
+
+## Original problem statement
+"This is how my current website looks. Can you create a better version of this. It should not look AI, it should have an AI chatbot feature (we will integrate this later) and should be very user friendly. It should tell the user clearly what products are available. Website link: https://www.sarushatech.com/ tech stack use: React, MongoDB, Node, Express"
+(Approved plan: React + MongoDB + platform Python/FastAPI backend instead of Node/Express.)
+
+## Architecture
+- Frontend: React (CRA/craco), Tailwind, framer-motion, lenis, react-fast-marquee, @clerk/react (admin only)
+- Backend: FastAPI (`server.py`), MongoDB collections `categories` (seeded from `catalog_seed.py`) and `quotes`
+- Email: Emergent managed email (`emailer.py`, `email_guard.py`) → quote alerts to sarvesh@sarushatech.com
+- Auth: Emergent-managed Clerk; admin = ADMIN_EMAIL (verified primary email checked via Clerk API)
+- Chat: guided engine `frontend/src/components/chat/chatEngine.js` (`getReply` is the swap point for AI)
+
+## User personas
+IT managers, office admins, school/college buyers in Hyderabad; SME owners; Sarusha team (admin).
+
+## Core requirements
+Clear product categories/brands/models, quote requests by email, guided chat assistant, admin for quotes + catalog, mobile-friendly, non-template design.
+
+## Implemented (2026-12-19)
+- Home: hero (line reveal + tilt image), stats, brand marquee, 13-category bento, brand groups, Why Sarusha, showroom photos (copied from current site), CTA
+- Products page: 13 categories with brands, delivers, example models (editable sample content), sticky menu (desktop rail / mobile chips), search, "Ask for a quote" prefill
+- Contact page with click-to-call/email/map + quote form; quote dialog site-wide; mobile call/quote bar
+- Quote API POST /api/quotes (validated, rate-limited, saved, emailed in background, email_status tracked)
+- Chat widget: quick replies, category drill-down, free-text keyword matching, in-chat quote form, call/store links
+- Admin (/admin): quote list with New/Contacted/Closed, catalog editor (PUT /api/admin/categories/{id})
+
+## Backlog
+- P1: Connect real AI to chat (replace getReply), customer thank-you email, product pages with photos/spec PDFs
+- P2: SEO setup, case studies/client logos, WhatsApp hand-off, admin visitor stats
+
+## Next tasks
+Connect AI chat; supply official logo if available; confirm example models.

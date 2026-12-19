@@ -1,0 +1,358 @@
+{
+  "project_title": "Sarusha Technologies — Next-Gen Enterprise IT Infrastructure Portal",
+  "archetype": "Architectural Precision & Swiss High-Contrast Enterprise (Archetype 4 with Performance Pro accents)",
+  "design_philosophy": "Reject generic SaaS blues, template cards, and AI slop. Infuse Sarusha Technologies with the tactile weight of hardware engineering: industrial dark monolithic accents, crisp 1px hair-line borders, high-precision typography (Syne / Outfit display paired with Plus Jakarta Sans body and JetBrains Mono technical chips), asymmetric Tetris bento grids, spotlit hardware frames, and an interactive assistant with zero fluff.",
+  "target_audience": "Enterprise CTOs, IT Procurement Heads, System Integrators, School/College Administrators, and SME Founders across Hyderabad, Telangana, and Pan-India looking for authentic hardware, genuine Microsoft licensing, and fast quotes.",
+  "theme": {
+    "mode": "light_with_dark_monoliths",
+    "base_bg": "#FBFBFD",
+    "surface_card": "#FFFFFF",
+    "surface_dark": "#0B0F17",
+    "surface_dark_card": "#121824",
+    "accent_primary": "#E63946",
+    "accent_primary_hover": "#D62828",
+    "accent_secondary": "#0A2540",
+    "amber_signal": "#F59E0B",
+    "border_light": "rgba(15, 23, 42, 0.08)",
+    "border_dark": "rgba(255, 255, 255, 0.12)",
+    "text_dark": "#0F172A",
+    "text_muted": "#64748B",
+    "text_light": "#F8FAFC",
+    "glow_blue": "rgba(14, 165, 233, 0.15)"
+  },
+  "typography": {
+    "primary_font": "Plus Jakarta Sans, sans-serif",
+    "heading_font": "Outfit, sans-serif",
+    "mono_font": "JetBrains Mono, monospace",
+    "google_fonts_import": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
+    "scale": {
+      "hero_h1": "text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08]",
+      "section_h2": "text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight",
+      "card_h3": "text-lg sm:text-xl font-semibold",
+      "eyebrow": "text-xs font-mono uppercase tracking-[0.2em] text-red-600 font-bold",
+      "body": "text-sm sm:text-base text-slate-600 leading-relaxed",
+      "code_stat": "font-mono font-bold tracking-tighter"
+    }
+  },
+  "image_urls": {
+    "hero_datacenter_racks": {
+      "url": "https://images.pexels.com/photos/37730212/pexels-photo-37730212.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Close-up of enterprise server racks in modern data center, ideal for hero 3D tilt showcase & infrastructure banner",
+      "category": "Hero / Enterprise Compute"
+    },
+    "enterprise_server_towers": {
+      "url": "https://images.pexels.com/photos/17489152/pexels-photo-17489152.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Rack-mounted server and tower compute hardware with status illumination",
+      "category": "Products / Servers & Compute"
+    },
+    "security_cctv_surveillance": {
+      "url": "https://images.unsplash.com/photo-1528312635006-8ea0bc49ec63?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODl8MHwxfHNlYXJjaHwzfHxjY3R2JTIwY2FtZXJhJTIwc2VjdXJpdHklMjBzdXJ2ZWlsbGFuY2V8ZW58MHx8fHwxNzk3NjQ1MjI4fDA&ixlib=rb-4.1.0&q=85",
+      "description": "High precision commercial surveillance camera setup for security solutions",
+      "category": "Products / Security & Biometrics"
+    },
+    "workstation_surface_office": {
+      "url": "https://images.unsplash.com/photo-1575318634028-6a0cfcb60c59?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjV8MHwxfHNlYXJjaHwyfHxsYXB0b3AlMjB3b3Jrc3RhdGlvbiUyMGRlc2slMjBvZmZpY2V8ZW58MHx8fHwxNzk3NjQ1MjM0fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Dual-monitor enterprise workstation desk with business laptop and peripherals",
+      "category": "Products / Laptops, Desktops & Displays"
+    },
+    "sarusha_storefront_original": {
+      "url": "https://www.sarushatech.com/_next/static/media/store-front.f7178773.webp",
+      "description": "Original Sarusha Technologies physical storefront in Parklane, Secunderabad",
+      "category": "Showroom / Trust"
+    },
+    "sarusha_showroom_original": {
+      "url": "https://www.sarushatech.com/_next/static/media/store-interior.86256ca4.webp",
+      "description": "Original Sarusha Technologies showroom interior with live inventory and displays",
+      "category": "Showroom / Trust"
+    },
+    "sarusha_hero_products_original": {
+      "url": "https://www.sarushatech.com/_next/static/media/hero-products.d34a634b.jpg",
+      "description": "Original composite hardware image of servers, firewalls, and Surface devices",
+      "category": "Products / Hero composite"
+    }
+  },
+  "brand_palette_and_groups": {
+    "total_brands": 32,
+    "brand_groups": [
+      {
+        "name": "Enterprise Compute",
+        "brands": ["Dell EMC", "HPE", "Lenovo ThinkSystem", "HP Enterprise", "Asus Pro", "Acer Commercial"]
+      },
+      {
+        "name": "Network Storage (NAS/SAN)",
+        "brands": ["Synology", "QNAP", "Seagate IronWolf", "Western Digital Red"]
+      },
+      {
+        "name": "Next-Gen Firewalls & CyberSec",
+        "brands": ["Sophos", "SonicWall", "Fortinet", "Kaspersky", "Quick Heal", "Net Protector"]
+      },
+      {
+        "name": "Networking & Wi-Fi 6",
+        "brands": ["Cisco Catalyst", "Ubiquiti UniFi", "D-Link", "TP-Link Omada"]
+      },
+      {
+        "name": "Microsoft & Workstations",
+        "brands": ["Microsoft Surface", "Microsoft 365 Cloud", "Windows Server", "Office FPP/OEM"]
+      },
+      {
+        "name": "Commercial Displays & Projectors",
+        "brands": ["BenQ", "Epson", "ViewSonic", "Wacom"]
+      },
+      {
+        "name": "Power Backup & Inverters",
+        "brands": ["APC by Schneider", "Eaton", "Numeric Legrand"]
+      },
+      {
+        "name": "Biometrics & Peripherals",
+        "brands": ["Realtime Biometrics", "Honeywell", "Portronics Enterprise"]
+      }
+    ]
+  },
+  "product_segments_catalog": [
+    {
+      "id": "servers",
+      "title": "Servers & Enterprise Compute",
+      "tagline": "Rack, tower & blade compute engineered for high-availability workloads.",
+      "brands": ["Dell EMC", "HPE", "Lenovo"],
+      "models": ["Dell PowerEdge R760 Rack Server", "HPE ProLiant DL380 Gen11", "Lenovo ThinkSystem SR650 V3", "Dell PowerEdge T440 Tower"],
+      "badge": "Data Center Grade",
+      "specs": "Intel Xeon Scalable / AMD EPYC, Hot-plug redundant PSUs, iDRAC/iLO remote mgmt"
+    },
+    {
+      "id": "network-storage",
+      "title": "Network Storage (NAS & SAN)",
+      "tagline": "Centralized petabyte-scale storage, disaster recovery & NVR surveillance.",
+      "brands": ["Synology", "QNAP", "Seagate", "Western Digital"],
+      "models": ["Synology DiskStation DS923+ 4-Bay", "Synology RackStation RS2423+", "QNAP TS-873A 8-Bay NAS", "WD Red Pro 16TB Enterprise Drives"],
+      "badge": "Petabyte Ready",
+      "specs": "10GbE SFP+, Btrfs snapshots, RAID 0/1/5/6/10, dual M.2 NVMe cache"
+    },
+    {
+      "id": "firewalls",
+      "title": "Firewalls & Cybersecurity",
+      "tagline": "Zero-trust next-gen perimeter defense, deep packet inspection & SD-WAN.",
+      "brands": ["Sophos", "SonicWall", "Fortinet", "Kaspersky"],
+      "models": ["Sophos XGS 2100 Next-Gen Firewall", "SonicWall TZ470 High-Performance UTM", "Fortinet FortiGate 60F", "Kaspersky Endpoint Security Cloud"],
+      "badge": "Certified Partner",
+      "specs": "Multi-gigabit SSL inspection, AI sandboxing, site-to-site VPN mesh"
+    },
+    {
+      "id": "interactive-displays",
+      "title": "Interactive Displays & Smart Boards",
+      "tagline": "4K collaborative touchscreen boards for corporate boardrooms & hybrid classes.",
+      "brands": ["ViewSonic", "BenQ", "Microsoft Surface Hub"],
+      "models": ["ViewSonic ViewBoard IFP7550 75\" 4K", "BenQ Board Master CP7501K 75\"", "Microsoft Surface Hub 3 50\"/85\""],
+      "badge": "Corporate & Edu",
+      "specs": "40-point multi-touch, wireless screen sharing, USB-C 65W charging"
+    },
+    {
+      "id": "networking",
+      "title": "Network Switches & Wi-Fi 6 APs",
+      "tagline": "Structured high-density switching, PoE+ delivery & seamless campus Wi-Fi.",
+      "brands": ["Cisco", "Ubiquiti", "D-Link", "TP-Link"],
+      "models": ["Cisco Catalyst 1000 24-Port Gigabit PoE", "Ubiquiti UniFi U6 Enterprise AP", "TP-Link Omada SG3428XMP 24G L2+ Switch", "D-Link DGS-1210 Smart Managed Series"],
+      "badge": "Gigabit & 10G",
+      "specs": "Layer 2+/3 routing, Cloud management, 802.3at/bt PoE, Wi-Fi 6 OFDMA"
+    },
+    {
+      "id": "laptops-desktops",
+      "title": "Laptops & Commercial Desktops",
+      "tagline": "Business-grade durability, vPro management & high-performance mobile computing.",
+      "brands": ["Dell", "HP", "Lenovo", "Asus", "Acer"],
+      "models": ["Dell Latitude 5540 i7 13th Gen", "Lenovo ThinkPad E14 / T14 Gen 4", "HP EliteBook 840 G10", "Dell OptiPlex 7010 Micro Desktop"],
+      "badge": "Enterprise Fleet",
+      "specs": "MIL-STD 810H durability, TPM 2.0 silicon security, onsite warranty support"
+    },
+    {
+      "id": "software",
+      "title": "Software & Microsoft Licensing",
+      "tagline": "100% genuine legal software licenses with full audit compliance.",
+      "brands": ["Microsoft Authorized Partner"],
+      "models": ["Microsoft 365 Business Standard / Premium", "Windows Server 2022 Standard 16-Core", "Microsoft Office 2024 Home & Business OEM", "Windows 11 Pro OEM / FPP"],
+      "badge": "Direct Partner",
+      "specs": "CSP Cloud Subscriptions, OEM System Builder packs, Paper Volume Licensing"
+    },
+    {
+      "id": "microsoft-surface",
+      "title": "Microsoft Surface & Pro Lineup",
+      "tagline": "Flagship 2-in-1 hybrid devices and executive laptops with pen ink precision.",
+      "brands": ["Microsoft Surface Partner"],
+      "models": ["Surface Pro 10 for Business", "Surface Laptop 6 for Business", "Surface Go 4 for Commercial", "Surface Thunderbolt 4 Dock & Pen"],
+      "badge": "Authorized Line",
+      "specs": "PixelSense Flow touchscreens, Intel Core Ultra CPUs, Copilot hardware keys"
+    },
+    {
+      "id": "printers",
+      "title": "Printers, Multifunction & Scanners",
+      "tagline": "Heavy-duty network laser printers, high-volume ADF scanners and duplex MFDs.",
+      "brands": ["HP", "Epson", "Canon", "Brother"],
+      "models": ["HP LaserJet Pro Enterprise M404dn", "Epson EcoTank L6270 Wi-Fi All-in-One", "Brother HL-L5100DN Workgroup Duplex", "Epson WorkForce DS-530II Document Scanner"],
+      "badge": "Heavy Duty",
+      "specs": "Up to 45 ppm, PIN-protected secure print, automatic 2-sided scanning"
+    },
+    {
+      "id": "ups-inverters",
+      "title": "UPS & Power Conditioning",
+      "tagline": "Zero millisecond transfer online double-conversion UPS for sensitive hardware.",
+      "brands": ["APC by Schneider", "Eaton", "Numeric"],
+      "models": ["APC Smart-UPS RT 3kVA Online UPS", "Numeric Digital HP MAX 2kVA/3kVA", "Eaton 9E 1kVA - 10kVA Online", "APC Back-UPS Pro 1500VA"],
+      "badge": "Zero Downtime",
+      "specs": "Pure sine wave, SNMP network card management, hot-swappable batteries"
+    },
+    {
+      "id": "projectors",
+      "title": "Laser & Interactive Projectors",
+      "tagline": "Ultra-bright laser projection for conference rooms, auditoriums & training spaces.",
+      "brands": ["Epson", "BenQ", "ViewSonic"],
+      "models": ["Epson EB-L520U 5200-Lumen WUXGA Laser", "BenQ MH560 Full HD 3800 Lumens", "ViewSonic LS740HD High Brightness Laser"],
+      "badge": "Laser Lumens",
+      "specs": "Up to 30,000 hrs lamp-free lifespan, dual HDMI, keystone correction"
+    },
+    {
+      "id": "monitors",
+      "title": "Professional Business Monitors",
+      "tagline": "Ergonomic IPS displays with USB-C single cable daisy-chain connectivity.",
+      "brands": ["Dell", "HP", "LG", "BenQ"],
+      "models": ["Dell UltraSharp U2724D 27\" QHD 120Hz", "LG 34WN80C-B 34\" UltraWide Curved", "BenQ PD2705U 27\" 4K Designer Monitor", "HP E24 G5 24\" FHD Ergonomic"],
+      "badge": "Color Calibrated",
+      "specs": "99% sRGB/DCI-P3, USB-C 90W PD hub, height-adjustable pivot stands"
+    },
+    {
+      "id": "biometrics-accessories",
+      "title": "Biometrics, IoT & Peripherals",
+      "tagline": "Fingerprint & facial time-attendance, enterprise docks, headsets & cables.",
+      "brands": ["Realtime", "Honeywell", "Portronics", "Wacom"],
+      "models": ["Realtime RS-20 AI Face & Fingerprint Attendance", "Honeywell Barcode Scanners 1470g", "Portronics Multi-port Type-C Hubs", "Wacom One Creative Pen Display"],
+      "badge": "Access & Input",
+      "specs": "Cloud attendance sync, battery backup, plug-and-play SDK integration"
+    }
+  ],
+  "navigation_structure": {
+    "header": {
+      "brand": {
+        "title": "SARUSHA TECHNOLOGIES",
+        "tagline": "Enterprise IT Solutions • Secunderabad"
+      },
+      "links": [
+        {"name": "Home", "path": "/"},
+        {"name": "Products", "path": "/products"},
+        {"name": "Brands", "path": "/brands"},
+        {"name": "Why Sarusha", "path": "/why-us"},
+        {"name": "Showroom", "path": "/showroom"},
+        {"name": "Contact", "path": "/contact"}
+      ],
+      "actions": [
+        {
+          "type": "phone_pill",
+          "label": "+91 93910 75707",
+          "href": "tel:+919391075707",
+          "subtext": "Direct to Director"
+        },
+        {
+          "type": "primary_cta",
+          "label": "Request a Quote",
+          "href": "/quote"
+        },
+        {
+          "type": "admin_link",
+          "label": "Admin Portal",
+          "href": "/admin",
+          "icon": "ShieldCheck"
+        }
+      ]
+    },
+    "mobile_dock": {
+      "enabled": true,
+      "description": "Sticky bottom bar on mobile with Tap to Call (+91 93910 75707), Quick Quote Drawer, WhatsApp Chat, and AI Advisor launcher."
+    }
+  },
+  "interactive_components": {
+    "ai_assistant": {
+      "component_name": "FloatingAIAssistant",
+      "location": "Bottom right floating widget",
+      "features": [
+        "Interactive hardware sizing assistant (Servers, Firewall recommendations, Microsoft Licensing advisor, Storage capacity estimator)",
+        "Pre-configured quick prompt buttons (e.g., 'Compare Dell R760 vs HPE DL380', 'Need a Firewall for 50 users', 'Microsoft 365 licensing pricing', 'Request immediate showroom visit')",
+        "In-chat instant quote generator that pre-fills and sends to the Quote Management backend",
+        "Director direct connect button (+91 93910 75707)"
+      ]
+    },
+    "quote_system": {
+      "client_form": {
+        "fields": ["Full Name", "Company / Organization Name", "Work Email", "Phone Number", "Category of Interest (Multi-select 13 segments)", "Urgency / Timeline", "Requirement Specs & Quantity", "Preferred Mode of Communication (Phone / WhatsApp / Email)"],
+        "persisted_to": "MongoDB via Express API (/api/quotes) with local fallback storage"
+      },
+      "admin_portal": {
+        "route": "/admin",
+        "features": [
+          "Secure passcode access (default: sarusha2025)",
+          "Quote Requests CRM with live status toggling (New, In Review, Quoted, Dispatched, Closed)",
+          "Real-time search, category filtering & export to CSV/JSON",
+          "Dynamic Product Catalog manager: add/edit items in the 13 segments with active badge, specs, price note",
+          "Lead metrics dashboard (total quotes, top requested categories, avg turnaround)"
+        ]
+      }
+    },
+    "brand_marquee": {
+      "engine": "react-fast-marquee",
+      "style": "Subtle architectural ribbon with 32 vendor logos/monograms and technical tier badges",
+      "speed": 40
+    },
+    "product_catalog_experience": {
+      "sticky_category_rail": true,
+      "search_and_filter": "Instant search by model, brand, or specification keyword with active count tag",
+      "instant_quote_modal": "Clicking 'Ask for Quote' on any product pre-populates the quote drawer with that exact model & brand"
+    }
+  },
+  "layout_and_grids": {
+    "tetris_bento_rules": [
+      "Hero uses an asymmetrical layout: dominant left column for high-impact typography with status badges; dominant right card with dark monolithic background showcasing datacenter rack photography with glowing status pulse and 3D tilt interaction.",
+      "Stats block uses high-density 4-metric strip with Swiss technical dividers: 13+ Segments | 30+ Brands | 24/7 Support | 100% Genuine Licensing.",
+      "Categories grid on Home uses Tetris mode: 2 wide hero cards for Servers and Firewalls, 4 square cards for Storage, Displays, Wi-Fi 6, and Microsoft Surface, and compact pill tiles for the remaining segments.",
+      "Physical showroom section juxtaposes original Parklane photos with interactive address pin and live Google Maps route link."
+    ],
+    "container_padding": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "section_vertical_space": "py-16 sm:py-24 lg:py-32"
+  },
+  "motion_and_microinteractions": {
+    "smooth_scroll": "Lenis smooth momentum scrolling integrated on root React container",
+    "hero_reveal": "Framer-motion staggered line-by-line opacity + translateY reveal",
+    "card_tilt": "Subtle 3D perspective tilt on hover for key product spotlights",
+    "buttons": "Active tap scale(0.98), hover translate-y(-1px) with crisp shadow transition"
+  },
+  "data_testids": {
+    "header_nav": "main-header-nav",
+    "hero_quote_btn": "hero-request-quote-button",
+    "hero_call_btn": "hero-call-now-button",
+    "brand_marquee_section": "brand-marquee-container",
+    "category_card_prefix": "category-card-",
+    "product_item_prefix": "product-item-",
+    "product_quote_btn_prefix": "product-quote-btn-",
+    "quote_form_name": "quote-form-name-input",
+    "quote_form_email": "quote-form-email-input",
+    "quote_form_phone": "quote-form-phone-input",
+    "quote_form_company": "quote-form-company-input",
+    "quote_form_category": "quote-form-category-select",
+    "quote_form_message": "quote-form-message-input",
+    "quote_form_submit": "quote-form-submit-button",
+    "ai_chat_trigger": "floating-ai-assistant-trigger",
+    "ai_chat_window": "floating-ai-assistant-window",
+    "ai_chat_input": "ai-chat-message-input",
+    "ai_chat_send": "ai-chat-send-button",
+    "mobile_call_bar": "mobile-tap-to-call-bar",
+    "admin_login_input": "admin-passcode-input",
+    "admin_login_submit": "admin-login-button",
+    "admin_quote_row": "admin-quote-row",
+    "admin_status_select": "admin-status-dropdown"
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the .js/.jsx file convention (this project uses React JavaScript, not TypeScript).",
+    "Install needed font imports in src/index.css or public/index.html to ensure Outfit, Plus Jakarta Sans, and JetBrains Mono load flawlessly.",
+    "Do NOT use pure #000000. Use rich slate/obsidian (#0B0F17, #0F172A) and vibrant signal red (#E63946) for actions.",
+    "Never use fully transparent backgrounds on sticky navbars or dropdown menus. Maintain glassmorphism with heavy blur (backdrop-blur-xl bg-white/85 or bg-slate-950/90) and 1px delicate borders.",
+    "Ensure lenis is initialized smoothly in App.js or an app-level layout wrapper.",
+    "Build the 13 product categories accurately with actual brands and realistic enterprise models (Dell PowerEdge R760, Sophos XGS 2100, Surface Pro 10, Synology DS923+, Cisco Catalyst 1000).",
+    "Include both the interactive Floating AI IT Hardware Assistant and the Admin Portal for managing quote requests and catalog items.",
+    "Attach all defined data-testid attributes to key buttons, inputs, cards, and modal triggers."
+  ]
+}

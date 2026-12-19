@@ -1,93 +1,246 @@
 import asyncio
-from contextlib import suppress
-from fastapi import FastAPI, APIRouter, Query
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo import ASCENDING, DESCENDING, IndexModel
-import os
 import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+import os
+import time
 import uuid
+from contextlib import suppress
 from datetime import datetime, timezone
+from html import escape
+from pathlib import Path
+from typing import List, Literal, Optional
 
+import httpx
+from dotenv import load_dotenv
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pymongo import ASCENDING, DESCENDING, IndexModel
+from starlette.middleware.cors import CORSMiddleware
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
+try:
+    from backend.clerk_auth import clerk_router, require_user
+    from backend.emailer import send_email
+    from backend.catalog_seed import CATEGORIES
+except ModuleNotFoundError:
+    from clerk_auth import clerk_router, require_user
+    from emailer import send_email
+    from catalog_seed import CATEGORIES
+
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
+logger = logging.getLogger(__name__)
+QUOTE_INBOX = "sarvesh@sarushatech.com"
 
-# One entry per collection: every field a route filters, sorts or dedupes on. Add the index in the same edit as the query.
 INDEXES: dict[str, list[IndexModel]] = {
-    "status_checks": [
+    "quotes": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
-        IndexModel([("timestamp", DESCENDING)], name="timestamp_desc"),
+        IndexModel([("created_at", DESCENDING)], name="created_desc"),
+    ],
+    "categories": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("order", ASCENDING)], name="order"),
     ],
 }
 
 
 async def ensure_indexes() -> None:
     for collection, models in INDEXES.items():
-        for model in models:  # one at a time so a bad spec skips only itself
+        for model in models:
             try:
                 await db[collection].create_indexes([model])
-            except Exception as exc:  # never block boot on an index; the log line names what to fix
-                logging.getLogger(__name__).error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
+            except Exception as exc:
+                logger.error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
 
-# Create the main app without a prefix
+
+async def seed_catalog() -> None:
+    if await db.categories.count_documents({}) == 0:
+        await db.categories.insert_many([{**c, "order": i} for i, c in enumerate(CATEGORIES)])
+
+
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+class Model(BaseModel):
+    brand: str = ""
+    name: str
+    highlights: str = ""
+
+
+class Category(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    name: str
+    short: str = ""
+    description: str = ""
+    brands: List[str] = []
+    delivers: List[str] = []
+    image: str = ""
+    models: List[Model] = []
+    order: int = 0
+
+
+class CategoryUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    short: str = Field("", max_length=160)
+    description: str = Field("", max_length=600)
+    brands: List[str] = []
+    delivers: List[str] = []
+    models: List[Model] = []
+
+
+class QuoteIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    company: str = Field("", max_length=120)
+    phone: str = Field(min_length=7, max_length=20)
+    email: EmailStr
+    category: str = Field("", max_length=80)
+    product: str = Field("", max_length=160)
+    quantity: str = Field("", max_length=40)
+    message: str = Field("", max_length=2000)
+    source: Literal["form", "chat"] = "form"
+
+
+class Quote(QuoteIn):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    status: Literal["New", "Contacted", "Closed"] = "New"
+    email_status: str = "pending"
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
+class StatusIn(BaseModel):
+    status: Literal["New", "Contacted", "Closed"]
+
+
+_rate: dict[str, list[float]] = {}
+
+
+def _rate_limit(ip: str, limit: int = 5, window: int = 600) -> None:
+    now = time.time()
+    hits = [t for t in _rate.get(ip, []) if now - t < window]
+    if len(hits) >= limit:
+        raise HTTPException(429, "Too many requests. Please call us at +91 93910 75707.")
+    _rate[ip] = hits + [now]
+
+
+_admin_cache: dict[str, str] = {}
+
+
+async def _user_email(user_id: str) -> str:
+    if user_id in _admin_cache:
+        return _admin_cache[user_id]
+    async with httpx.AsyncClient(timeout=10) as c:
+        r = await c.get(f"https://api.clerk.com/v1/users/{user_id}",
+                        headers={"Authorization": f"Bearer {os.environ.get('CLERK_SECRET_KEY', '')}"})
+    if r.status_code != 200:
+        raise HTTPException(401, "Could not verify user")
+    data = r.json()
+    primary = data.get("primary_email_address_id")
+    email = next((e["email_address"] for e in data.get("email_addresses", [])
+                  if e.get("id") == primary and e.get("verification", {}).get("status") == "verified"), "")
+    _admin_cache[user_id] = email.lower()
+    return _admin_cache[user_id]
+
+
+def _admin_emails() -> set[str]:
+    return {e.strip().lower() for e in os.environ.get("ADMIN_EMAIL", "").split(",") if e.strip()}
+
+
+async def require_admin(user: dict = Depends(require_user)) -> dict:
+    email = await _user_email(user["user_id"])
+    if email not in _admin_emails():
+        raise HTTPException(403, "This account does not have admin access")
+    return {**user, "email": email}
+
+
+def _quote_html(q: Quote) -> str:
+    rows = [("Name", q.name), ("Company", q.company or "—"), ("Phone", q.phone), ("Email", q.email),
+            ("Category", q.category or "—"), ("Product", q.product or "—"), ("Quantity", q.quantity or "—"),
+            ("Came from", "Chat assistant" if q.source == "chat" else "Quote form")]
+    body = "".join(f'<tr><td style="padding:6px 12px;color:#64748b;width:120px">{escape(k)}</td>'
+                   f'<td style="padding:6px 12px;color:#0f172a">{escape(v)}</td></tr>' for k, v in rows)
+    msg = escape(q.message or "—").replace("\n", "<br>")
+    return (f'<table role="presentation" width="100%" style="font-family:Arial,sans-serif;font-size:14px">'
+            f'<tr><td style="padding:20px 12px"><h2 style="margin:0 0 4px;color:#0f172a">New quote request</h2>'
+            f'<p style="margin:0;color:#64748b">Submitted on the Sarusha Technologies website.</p></td></tr>'
+            f'<tr><td><table role="presentation" width="100%">{body}</table></td></tr>'
+            f'<tr><td style="padding:12px"><strong>Message</strong><p style="color:#0f172a">{msg}</p></td></tr>'
+            f'<tr><td style="padding:12px"><a href="mailto:{escape(q.email)}" style="background:#e63946;color:#fff;'
+            f'padding:10px 16px;text-decoration:none;border-radius:4px">Reply to {escape(q.name)}</a> '
+            f'&nbsp; <a href="tel:{escape(q.phone)}" style="color:#e63946">Call {escape(q.phone)}</a></td></tr>'
+            f'<tr><td style="padding:20px 12px;font-size:12px;color:#888">Sent by Sarusha Technologies website.</td></tr></table>')
+
+
+async def _notify(q: Quote) -> None:
+    try:
+        await send_email(to=[QUOTE_INBOX], subject=f"New quote request: {q.product or q.category or 'General'} — {q.name}",
+                         html=_quote_html(q), idempotency_key=f"quote-{q.id}")
+        status = "sent"
+    except Exception as exc:
+        logger.warning("Quote email failed for %s: %s", q.id, exc)
+        status = "failed"
+    await db.quotes.update_one({"id": q.id}, {"$set": {"email_status": status}})
+
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Sarusha Technologies API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit).to_list(limit)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/categories", response_model=List[Category])
+async def list_categories():
+    docs = await db.categories.find({}, {"_id": 0}).sort("order", 1).to_list(100)
+    return [Category(**d) for d in docs]
 
-# Include the router in the main app
+
+@api_router.post("/quotes")
+async def create_quote(data: QuoteIn, request: Request, background: BackgroundTasks):
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
+    _rate_limit(ip)
+    q = Quote(**data.model_dump())
+    await db.quotes.insert_one(q.model_dump())
+    background.add_task(_notify, q)
+    return {"id": q.id, "status": "received"}
+
+
+@api_router.get("/admin/me")
+async def admin_me(admin: dict = Depends(require_admin)):
+    return {"is_admin": True, "email": admin["email"]}
+
+
+@api_router.get("/admin/quotes", response_model=List[Quote])
+async def admin_quotes(admin: dict = Depends(require_admin)):
+    docs = await db.quotes.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return [Quote(**d) for d in docs]
+
+
+@api_router.patch("/admin/quotes/{quote_id}")
+async def admin_quote_status(quote_id: str, body: StatusIn, admin: dict = Depends(require_admin)):
+    res = await db.quotes.update_one({"id": quote_id}, {"$set": {"status": body.status}})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Quote not found")
+    return {"id": quote_id, "status": body.status}
+
+
+@api_router.put("/admin/categories/{cat_id}", response_model=Category)
+async def admin_update_category(cat_id: str, body: CategoryUpdate, admin: dict = Depends(require_admin)):
+    clean = body.model_dump()
+    clean["brands"] = [b.strip() for b in clean["brands"] if b.strip()]
+    clean["delivers"] = [d.strip() for d in clean["delivers"] if d.strip()]
+    doc = await db.categories.find_one_and_update({"id": cat_id}, {"$set": clean}, projection={"_id": 0},
+                                                  return_document=True)
+    if not doc:
+        raise HTTPException(404, "Category not found")
+    return Category(**doc)
+
+
 app.include_router(api_router)
+app.include_router(clerk_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -97,20 +250,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+
 
 @app.on_event("startup")
-async def start_index_build():
-    app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
+async def startup():
+    app.state.index_task = asyncio.create_task(ensure_indexes())
+    await seed_catalog()
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    app.state.index_task.cancel()  # stop a build still running before its client closes
+    app.state.index_task.cancel()
     with suppress(asyncio.CancelledError):
         await app.state.index_task
     client.close()
