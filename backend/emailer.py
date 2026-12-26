@@ -1,45 +1,44 @@
+"""Transactional email through Resend (https://resend.com).
+
+Needs RESEND_API_KEY and EMAIL_FROM, e.g. "Sarusha Technologies <quotes@sarushatech.com>".
+The domain in EMAIL_FROM must be verified in the Resend dashboard."""
+
 import logging
 import os
 
 import httpx
 from fastapi import HTTPException
 
-from email_guard import _assert_safe_email
+try:
+    from backend.email_guard import _assert_safe_email
+except ModuleNotFoundError:
+    from email_guard import _assert_safe_email
 
 logger = logging.getLogger(__name__)
-EMAIL_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
-EMAIL_FROM_NAME = "Sarusha Technologies"
-EMAIL_REPLY_TO = None
-BILLING_CODES = ("insufficient_credits", "integration_disabled", "daily_limit_reached")
+RESEND_URL = "https://api.resend.com/emails"
+DEFAULT_FROM = "Sarusha Technologies <onboarding@resend.dev>"  # Resend's test sender: delivers only to your own address
 
 
 async def send_email(*, to: list[str], subject: str, html: str, idempotency_key: str | None = None,
                      reply_to: str | None = None) -> str:
     _assert_safe_email(subject, html)
-    key = os.environ.get("EMERGENT_EMAIL_KEY")
+    key = os.environ.get("RESEND_API_KEY")
     if not key:
         raise HTTPException(503, "Email is not configured yet")
-    payload = {"to": to, "subject": subject, "html": html, "from_name": EMAIL_FROM_NAME}
-    if reply_to or EMAIL_REPLY_TO:
-        payload["contact_email"] = reply_to or EMAIL_REPLY_TO
+    payload = {"from": os.environ.get("EMAIL_FROM") or DEFAULT_FROM, "to": to, "subject": subject, "html": html}
+    if reply_to:
+        payload["reply_to"] = reply_to
+    headers = {"Authorization": f"Bearer {key}"}
     if idempotency_key:
-        payload["idempotency_key"] = idempotency_key
+        headers["Idempotency-Key"] = idempotency_key
     async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.post(f"{EMAIL_BASE.rstrip('/')}/api/v1/email/send",
-                                 headers={"X-Email-Key": key}, json=payload)
-    if resp.status_code == 202:
+        resp = await client.post(RESEND_URL, headers=headers, json=payload)
+    if resp.status_code == 200:
         return resp.json().get("id", "")
-    try:
-        err = resp.json()
-    except ValueError:
-        err = {}
-    if err.get("code") in BILLING_CODES:
-        logger.warning("Email paused: %s: %s", err.get("code"), err.get("message", ""))
-        raise HTTPException(503, "Email is temporarily unavailable")
     if resp.status_code == 422:
-        logger.warning("Email rejected: %s", err.get("error") or resp.text[:200])
+        logger.warning("Email rejected: %s", resp.text[:300])
         raise HTTPException(422, "This email could not be sent")
     if resp.status_code == 429:
         raise HTTPException(429, "Too many emails, try again in a few minutes")
-    logger.error("Email send failed: %s %s", resp.status_code, resp.text[:200])
+    logger.error("Email send failed: %s %s", resp.status_code, resp.text[:300])
     raise HTTPException(502, "Failed to send email")

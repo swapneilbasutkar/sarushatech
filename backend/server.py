@@ -14,7 +14,6 @@ from dotenv import load_dotenv
 import re
 from collections import Counter
 
-import requests
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
@@ -31,19 +30,19 @@ try:
     from backend.emailer import send_email
     from backend.catalog_seed import CATEGORIES
     from backend.ai_chat import stream_reply
-    from backend.storage import APP_NAME, get_object, put_object
+    from backend.storage import APP_NAME, StorageError, get_object, put_object
 except ModuleNotFoundError:
     from clerk_auth import clerk_router, require_user
     from emailer import send_email
     from catalog_seed import CATEGORIES
     from ai_chat import stream_reply
-    from storage import APP_NAME, get_object, put_object
+    from storage import APP_NAME, StorageError, get_object, put_object
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 logger = logging.getLogger(__name__)
-QUOTE_INBOX = "sarvesh@sarushatech.com"
+QUOTE_INBOX = os.environ.get("QUOTE_INBOX") or "sarvesh@sarushatech.com"
 
 INDEXES: dict[str, list[IndexModel]] = {
     "quotes": [
@@ -366,9 +365,9 @@ async def admin_model_upload(cat_id: str, slug: str, kind: Literal["photo", "spe
     path = f"{APP_NAME}/products/{cat_id}/{uuid.uuid4()}.{ext}"
     try:
         result = await run_in_threadpool(put_object, path, data, MEDIA_TYPES[kind][ext])
-    except requests.HTTPError as exc:
-        code = exc.response.status_code if exc.response is not None else 0
-        raise HTTPException(503, "Storage is out of credits, try again later" if code == 402 else "Upload failed, please try again")
+    except StorageError as exc:
+        logger.error("Upload failed for %s: %s", path, exc)
+        raise HTTPException(503, "Upload failed, please try again")
     await db.files.insert_one({"id": str(uuid.uuid4()), "storage_path": result["path"], "public": True, "is_deleted": False,
                                "original_filename": file.filename, "content_type": MEDIA_TYPES[kind][ext],
                                "size": result.get("size", len(data)), "owner_id": admin["user_id"],
@@ -386,7 +385,8 @@ async def media(path: str):
         raise HTTPException(404, "File not found")
     try:
         data, _ = await run_in_threadpool(get_object, path)
-    except requests.HTTPError:
+    except StorageError as exc:
+        logger.error("Media read failed for %s: %s", path, exc)
         raise HTTPException(502, "File is temporarily unavailable")
     headers = {"Cache-Control": "public, max-age=86400"}
     if record["content_type"] == "application/pdf":

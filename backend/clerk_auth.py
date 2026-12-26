@@ -1,6 +1,9 @@
-"""Emergent-managed Clerk auth, inert until CLERK_PUBLISHABLE_KEY/CLERK_SECRET_KEY
-are set: /api/clerk/config for the frontend or app, the /api/__clerk production relay
-(zero DNS per app), and the require_user dependency for protected routes."""
+"""Clerk auth (your own Clerk app from dashboard.clerk.com), inert until
+CLERK_PUBLISHABLE_KEY/CLERK_SECRET_KEY are set: /api/clerk/config for the frontend,
+an optional /api/__clerk proxy for production, and the require_user dependency.
+
+Production: either add Clerk's DNS records for your domain (the usual setup), or set
+CLERK_PROXY=true and configure the proxy URL https://<your-domain>/api/__clerk in Clerk."""
 
 import os
 from functools import lru_cache
@@ -40,8 +43,8 @@ def _secret_key() -> str:
 
 
 def _is_production() -> bool:
-    # Only production instances are served through the /api/__clerk proxy.
-    return _publishable_key().startswith("pk_live_")
+    # The /api/__clerk proxy is opt-in, and only for production (pk_live_) instances.
+    return _publishable_key().startswith("pk_live_") and os.environ.get("CLERK_PROXY", "").lower() == "true"
 
 
 def _client_ip(request: Request) -> str:
@@ -108,7 +111,7 @@ def _jwks_client(secret_key: str) -> jwt.PyJWKClient:
     return jwt.PyJWKClient(
         f"{CLERK_BACKEND_API}/jwks",
         # Clerk's edge rejects urllib's default User-Agent (Cloudflare 1010).
-        headers={"Authorization": f"Bearer {secret_key}", "User-Agent": "emergent-clerk-auth"},
+        headers={"Authorization": f"Bearer {secret_key}", "User-Agent": "sarusha-clerk-auth"},
         lifespan=3600,
         timeout=10,
     )
