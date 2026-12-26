@@ -108,6 +108,18 @@ let webpackConfig = {
   },
 };
 
+// Jest 27 does not read package.json "exports", so packages that only expose their
+// entry points that way are mapped to their CommonJS builds. Only used by `craco test`.
+webpackConfig.jest = {
+  configure: {
+    moduleNameMapper: {
+      "^@/(.*)$": "<rootDir>/src/$1",
+      "^@clerk/react$": "<rootDir>/node_modules/@clerk/react/dist/index.cjs",
+      "^react-router/dom$": "<rootDir>/node_modules/react-router/dist/development/dom-export.js",
+    },
+  },
+};
+
 webpackConfig.devServer = (devServerConfig) => {
   // Add health check endpoints if enabled
   if (config.enableHealthCheck && setupHealthEndpoints && healthPluginInstance) {

@@ -33,6 +33,26 @@ yarn start
 
 The site and catalog work with only MongoDB; each feature above turns on when its keys are set.
 
+## Tests
+
+Both suites run offline: no MongoDB, API keys or `.env` files are needed.
+
+```powershell
+# Backend
+cd backend
+C:\venvs\sarusha\Scripts\python.exe -m pip install -r requirements-dev.txt   # once
+C:\venvs\sarusha\Scripts\python.exe -m pytest
+
+# Frontend
+cd frontend
+yarn test       # watch mode while you work
+yarn test:ci    # one full run
+```
+
+When you change code, add or update a test next to it (`backend/tests/`, or `*.test.jsx` beside the component), and run
+the suite before you commit. For a bug fix, first write a test that fails because of the bug. GitHub Actions
+(`.github/workflows/tests.yml`) runs both suites and the frontend build on every pull request and every push to `main`.
+
 ## Getting the keys
 
 - **Anthropic:** https://console.anthropic.com → API Keys. Add credits under Billing.

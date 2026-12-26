@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest>=8
+pytest-xdist>=3.6
+mongomock-motor>=0.0.36
+httpx2>=2.0
