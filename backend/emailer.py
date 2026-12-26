@@ -13,14 +13,15 @@ EMAIL_REPLY_TO = None
 BILLING_CODES = ("insufficient_credits", "integration_disabled", "daily_limit_reached")
 
 
-async def send_email(*, to: list[str], subject: str, html: str, idempotency_key: str | None = None) -> str:
+async def send_email(*, to: list[str], subject: str, html: str, idempotency_key: str | None = None,
+                     reply_to: str | None = None) -> str:
     _assert_safe_email(subject, html)
     key = os.environ.get("EMERGENT_EMAIL_KEY")
     if not key:
         raise HTTPException(503, "Email is not configured yet")
     payload = {"to": to, "subject": subject, "html": html, "from_name": EMAIL_FROM_NAME}
-    if EMAIL_REPLY_TO:
-        payload["contact_email"] = EMAIL_REPLY_TO
+    if reply_to or EMAIL_REPLY_TO:
+        payload["contact_email"] = reply_to or EMAIL_REPLY_TO
     if idempotency_key:
         payload["idempotency_key"] = idempotency_key
     async with httpx.AsyncClient(timeout=30) as client:

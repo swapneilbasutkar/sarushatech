@@ -1,13 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, MessageSquareText, Send, X } from "lucide-react";
+import { ArrowUpRight, Loader2, MessageCircle, MessageSquareText, Send, X } from "lucide-react";
 import { useSite } from "@/context/SiteContext";
 import { QuoteForm } from "@/components/site/QuoteForm";
-import { getReply, welcome } from "./chatEngine";
+import { AFTER_AI, getReply, streamChat, waLink, welcome } from "./chatEngine";
+
+const sessionKey = "sarusha_chat_session";
+const getSession = () => {
+  let id = localStorage.getItem(sessionKey);
+  if (!id) {
+    id = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    localStorage.setItem(sessionKey, id);
+  }
+  return id;
+};
 
 const BotMessage = ({ m, onAction, idx }) => (
   <div className="max-w-[92%] space-y-2.5">
-    <div className="whitespace-pre-line rounded-lg rounded-tl-sm bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#0B0F17] shadow-[0_1px_0_rgba(11,15,23,0.06)]">{m.text}</div>
+    <div className="whitespace-pre-line rounded-lg rounded-tl-sm bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#0B0F17] shadow-[0_1px_0_rgba(11,15,23,0.06)]" data-testid={m.ai ? "chat-ai-message" : undefined}>
+      {m.text || <Loader2 className="h-4 w-4 animate-spin text-[#556070]" />}
+    </div>
     {m.list && (
       <ul className="divide-y divide-[#0B0F17]/10 rounded-lg border border-[#0B0F17]/10 bg-white text-sm">
         {m.list.map((l) => (
@@ -41,6 +53,7 @@ export const ChatWidget = () => {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState(() => [welcome()]);
   const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
   const endRef = useRef(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [messages, open]);
@@ -51,12 +64,27 @@ export const ChatWidget = () => {
     setMessages((ms) => [...ms, reply]);
   };
 
+  const patchLast = (fn) => setMessages((ms) => [...ms.slice(0, -1), fn(ms[ms.length - 1])]);
+
+  const askAI = async (text) => {
+    setBusy(true);
+    setMessages((ms) => [...ms, { from: "user", text }, { from: "bot", ai: true, text: "" }]);
+    try {
+      await streamChat({ sessionId: getSession(), message: text, onDelta: (d) => patchLast((m) => ({ ...m, text: m.text + d })) });
+      patchLast((m) => ({ ...m, actions: AFTER_AI }));
+    } catch (err) {
+      patchLast((m) => ({ ...m, text: err.message, actions: AFTER_AI }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const send = (e) => {
     e.preventDefault();
     const t = input.trim();
-    if (!t) return;
+    if (!t || busy) return;
     setInput("");
-    ask({ text: t }, t);
+    askAI(t);
   };
 
   return (
@@ -66,9 +94,14 @@ export const ChatWidget = () => {
           <div className="flex items-center justify-between bg-[#0B0F17] px-4 py-3.5 text-white">
             <div>
               <p className="font-display text-base font-semibold">Sarusha Assistant</p>
-              <p className="flex items-center gap-1.5 font-mono text-[11px] text-zinc-400"><span className="status-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />Guided answers · replies instantly</p>
+              <p className="flex items-center gap-1.5 font-mono text-[11px] text-zinc-400"><span className="status-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />AI assistant · replies in seconds</p>
             </div>
-            <button onClick={() => setOpen(false)} data-testid="chat-close-button" aria-label="Close chat" className="rounded-full p-1.5 hover:bg-white/10"><X className="h-4 w-4" /></button>
+            <div className="flex items-center gap-1">
+              <a href={waLink(messages)} target="_blank" rel="noreferrer" data-testid="chat-whatsapp-button" className="flex items-center gap-1.5 rounded-full bg-[#25D366] px-3 py-1.5 text-xs font-semibold text-[#0B0F17] transition-transform hover:-translate-y-px">
+                <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+              </a>
+              <button onClick={() => setOpen(false)} data-testid="chat-close-button" aria-label="Close chat" className="rounded-full p-1.5 hover:bg-white/10"><X className="h-4 w-4" /></button>
+            </div>
           </div>
           <div data-lenis-prevent className="flex-1 space-y-4 overflow-y-auto px-3.5 py-4">
             {messages.map((m, i) =>
@@ -81,8 +114,8 @@ export const ChatWidget = () => {
             <div ref={endRef} />
           </div>
           <form onSubmit={send} className="flex gap-2 border-t border-[#0B0F17]/10 bg-white p-2.5">
-            <input value={input} onChange={(e) => setInput(e.target.value)} data-testid="ai-chat-message-input" placeholder="Ask about servers, firewalls, laptops…" className="flex-1 rounded-full bg-[#F4F3EF] px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#E63946]/20" />
-            <button type="submit" data-testid="ai-chat-send-button" aria-label="Send" className="grid h-10 w-10 place-items-center rounded-full bg-[#E63946] text-white transition-colors hover:bg-[#C92A37]"><Send className="h-4 w-4" /></button>
+            <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={1000} data-testid="ai-chat-message-input" placeholder="Ask anything, e.g. best firewall for 50 users" className="flex-1 rounded-full bg-[#F4F3EF] px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#E63946]/20" />
+            <button type="submit" disabled={busy} data-testid="ai-chat-send-button" aria-label="Send" className="grid h-10 w-10 place-items-center rounded-full bg-[#E63946] text-white transition-colors hover:bg-[#C92A37] disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</button>
           </form>
         </div>
       )}

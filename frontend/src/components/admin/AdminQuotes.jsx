@@ -46,7 +46,7 @@ export const AdminQuotes = ({ authed }) => {
           <div className="text-sm md:col-span-3">
             <a href={`tel:${q.phone}`} className="block font-medium hover:text-[#E63946]">{q.phone}</a>
             <a href={`mailto:${q.email}`} className="block break-all text-[#556070] hover:text-[#E63946]">{q.email}</a>
-            <p className="mt-1 font-mono text-[11px] text-[#556070]">Email alert: {q.email_status}</p>
+            <p className="mt-1 font-mono text-[11px] text-[#556070]">Alert: {q.email_status} · Thank-you: {q.thanks_status || "—"}</p>
           </div>
           <div className="text-sm md:col-span-4">
             <p className="font-medium">{q.product || q.category || "General enquiry"}{q.quantity ? ` · ${q.quantity}` : ""}</p>

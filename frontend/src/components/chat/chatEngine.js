@@ -1,6 +1,6 @@
 import { BRAND_GROUPS, CONTACT } from "@/data/site";
 
-// Guided replies built from the live catalog. Swap getReply for an AI call later; the message shape stays the same.
+// Quick-reply buttons answer instantly from the catalog; typed questions go to the AI (streamChat).
 const MENU = [
   { label: "What products do you offer?", intent: "products" },
   { label: "Which brands?", intent: "brands" },
@@ -11,7 +11,7 @@ const MENU = [
 
 export const welcome = () => ({
   from: "bot",
-  text: "Hi, I'm the Sarusha assistant. I can show you what we supply, which brands we carry, or get you a quote. What would you like to do?",
+  text: "Hi, I'm the Sarusha assistant. Ask me anything about our products — or tap an option below. I can show what we supply, which brands we carry, or get you a quote.",
   actions: MENU,
 });
 
@@ -42,6 +42,7 @@ const byIntent = (intent, catalog) => {
     return {
       text: "You'll speak directly with our director — no call queue.",
       links: [
+        { label: "WhatsApp Sarvesh", href: waLink() },
         { label: `Mobile ${CONTACT.mobile}`, href: CONTACT.mobileHref },
         { label: `Office ${CONTACT.office}`, href: CONTACT.officeHref },
         { label: `Email ${CONTACT.email}`, href: `mailto:${CONTACT.email}` },
@@ -69,30 +70,49 @@ const byIntent = (intent, catalog) => {
   return null;
 };
 
-const matchText = (raw, catalog) => {
-  const q = raw.toLowerCase();
-  const cat = catalog.find((c) =>
-    q.includes(c.id.replace(/-/g, " ")) ||
-    c.name.toLowerCase().split(/[\s&]+/).some((w) => w.length > 4 && q.includes(w.replace(/s$/, ""))) ||
-    (c.brands || []).some((b) => q.includes(b.toLowerCase())) ||
-    (c.models || []).some((m) => q.includes(m.name.toLowerCase().split(" ")[0]) && m.name.length > 4 && q.includes(m.name.toLowerCase().split(" ")[0]))
-  );
-  if (/(quote|price|pricing|cost|rate|buy)/.test(q)) return cat ? `quote:${cat.id}` : "quote";
-  if (cat) return `cat:${cat.id}`;
-  if (/(brand|partner|vendor)/.test(q)) return "brands";
-  if (/(store|address|visit|where|showroom|location|map)/.test(q)) return "store";
-  if (/(call|phone|talk|human|person|contact|director|whatsapp)/.test(q)) return "human";
-  if (/(product|offer|sell|supply|catalog|have)/.test(q)) return "products";
-  return null;
+export const AFTER_AI = [
+  { label: "Get a quote", intent: "quote" },
+  { label: "Talk to a person", intent: "human" },
+  { label: "Menu", intent: "menu" },
+];
+
+export const waLink = (messages = []) => {
+  const asked = messages.filter((m) => m.from === "user").slice(-3).map((m) => `- ${m.text}`).join("\n");
+  const text = asked
+    ? `Hi Sarvesh, I was chatting on the Sarusha website. My questions:\n${asked}\nCan you help?`
+    : "Hi Sarvesh, I'd like help with an IT requirement.";
+  return `https://wa.me/${CONTACT.whatsapp}?text=${encodeURIComponent(text)}`;
 };
 
-export const getReply = async ({ intent, text }, catalog) => {
-  const resolved = intent || matchText(text || "", catalog);
-  const reply = resolved && byIntent(resolved, catalog);
-  if (reply) return { from: "bot", ...reply };
-  return {
-    from: "bot",
-    text: "I can only answer from our product list for now (a smarter assistant is on the way). Try one of these, or call us on " + CONTACT.mobile + ".",
-    actions: MENU,
-  };
+export const getReply = async ({ intent }, catalog) => {
+  const reply = byIntent(intent, catalog);
+  return { from: "bot", ...(reply || byIntent("menu", catalog)) };
+};
+
+export const streamChat = async ({ sessionId, message, onDelta }) => {
+  const res = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: sessionId, message }),
+  });
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(typeof data?.detail === "string" ? data.detail : `The assistant is unavailable. Please call ${CONTACT.mobile}.`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split("\n\n");
+    buffer = events.pop();
+    for (const e of events) {
+      if (!e.startsWith("data: ")) continue;
+      const msg = JSON.parse(e.slice(6));
+      if (msg.delta) onDelta(msg.delta);
+      if (msg.error) throw new Error(msg.error);
+    }
+  }
 };

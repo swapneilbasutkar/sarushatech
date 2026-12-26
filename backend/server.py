@@ -11,7 +11,10 @@ from typing import List, Literal, Optional
 
 import httpx
 from dotenv import load_dotenv
+import re
+
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from pymongo import ASCENDING, DESCENDING, IndexModel
@@ -24,10 +27,12 @@ try:
     from backend.clerk_auth import clerk_router, require_user
     from backend.emailer import send_email
     from backend.catalog_seed import CATEGORIES
+    from backend.ai_chat import stream_reply
 except ModuleNotFoundError:
     from clerk_auth import clerk_router, require_user
     from emailer import send_email
     from catalog_seed import CATEGORIES
+    from ai_chat import stream_reply
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -39,6 +44,9 @@ INDEXES: dict[str, list[IndexModel]] = {
     "quotes": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("created_at", DESCENDING)], name="created_desc"),
+    ],
+    "chat_messages": [
+        IndexModel([("session_id", ASCENDING), ("created_at", DESCENDING)], name="session_created"),
     ],
     "categories": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
@@ -110,7 +118,13 @@ class Quote(QuoteIn):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     status: Literal["New", "Contacted", "Closed"] = "New"
     email_status: str = "pending"
+    thanks_status: str = "pending"
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class ChatIn(BaseModel):
+    session_id: str = Field(min_length=8, max_length=64)
+    message: str = Field(min_length=1, max_length=1000)
 
 
 class StatusIn(BaseModel):
@@ -126,6 +140,10 @@ def _rate_limit(ip: str, limit: int = 5, window: int = 600) -> None:
     if len(hits) >= limit:
         raise HTTPException(429, "Too many requests. Please call us at +91 93910 75707.")
     _rate[ip] = hits + [now]
+
+
+def _ip(request: Request) -> str:
+    return (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
 
 
 _admin_cache: dict[str, str] = {}
@@ -176,15 +194,38 @@ def _quote_html(q: Quote) -> str:
             f'<tr><td style="padding:20px 12px;font-size:12px;color:#888">Sent by Sarusha Technologies website.</td></tr></table>')
 
 
+def _thanks_html(first: str, category: str) -> str:
+    greet = f"Hi {escape(first)}," if first else "Hello,"
+    about = f" for <strong>{escape(category)}</strong>" if category else ""
+    return (f'<table role="presentation" width="100%" style="font-family:Arial,sans-serif;font-size:15px;color:#0f172a">'
+            f'<tr><td style="padding:24px 16px 8px"><h2 style="margin:0">Thank you for your quote request</h2></td></tr>'
+            f'<tr><td style="padding:8px 16px"><p>{greet}</p><p>We have received your request{about}. '
+            f'Our team will reply with the right products, pricing and timelines, usually within one working day.</p>'
+            f'<p>Need it sooner? Call or WhatsApp us on <a href="tel:+919391075707" style="color:#e63946">+91 93910 75707</a> '
+            f'or simply reply to this email.</p>'
+            f'<p style="margin-top:20px">Regards,<br>Sarvesh<br>Sarusha Technologies</p></td></tr>'
+            f'<tr><td style="padding:16px;font-size:12px;color:#888">Sarusha Technologies, #1 SR Arcade, Parklane, '
+            f'Secunderabad, Hyderabad – 500003. You received this because you requested a quote on our website.</td></tr></table>')
+
+
 async def _notify(q: Quote) -> None:
+    status, thanks = "sent", "sent"
     try:
         await send_email(to=[QUOTE_INBOX], subject=f"New quote request: {q.product or q.category or 'General'} — {q.name}",
                          html=_quote_html(q), idempotency_key=f"quote-{q.id}")
-        status = "sent"
     except Exception as exc:
         logger.warning("Quote email failed for %s: %s", q.id, exc)
         status = "failed"
-    await db.quotes.update_one({"id": q.id}, {"$set": {"email_status": status}})
+    first = q.name.split()[0] if re.fullmatch(r"[A-Za-z .'-]{2,40}", q.name) else ""
+    known = await db.categories.find_one({"name": q.category}, {"_id": 0, "name": 1}) if q.category else None
+    try:
+        await send_email(to=[q.email], subject="We've received your quote request — Sarusha Technologies",
+                         html=_thanks_html(first, known["name"] if known else ""),
+                         idempotency_key=f"thanks-{q.id}", reply_to=QUOTE_INBOX)
+    except Exception as exc:
+        logger.warning("Thank-you email failed for %s: %s", q.id, exc)
+        thanks = "failed"
+    await db.quotes.update_one({"id": q.id}, {"$set": {"email_status": status, "thanks_status": thanks}})
 
 
 @api_router.get("/")
@@ -200,12 +241,25 @@ async def list_categories():
 
 @api_router.post("/quotes")
 async def create_quote(data: QuoteIn, request: Request, background: BackgroundTasks):
-    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
-    _rate_limit(ip)
+    _rate_limit(_ip(request))
     q = Quote(**data.model_dump())
     await db.quotes.insert_one(q.model_dump())
     background.add_task(_notify, q)
     return {"id": q.id, "status": "received"}
+
+
+_chat_rate: dict[str, list[float]] = {}
+
+
+@api_router.post("/chat")
+async def chat(body: ChatIn, request: Request):
+    ip, now = _ip(request), time.time()
+    hits = [t for t in _chat_rate.get(ip, []) if now - t < 600]
+    if len(hits) >= 30:
+        raise HTTPException(429, "You've sent a lot of messages. Please call or WhatsApp us on +91 93910 75707.")
+    _chat_rate[ip] = hits + [now]
+    return StreamingResponse(stream_reply(db, body.session_id, body.message.strip()), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @api_router.get("/admin/me")

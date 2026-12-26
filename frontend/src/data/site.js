@@ -1,6 +1,7 @@
 export const CONTACT = {
   mobile: "+91 93910 75707",
   mobileHref: "tel:+919391075707",
+  whatsapp: "919391075707",
   office: "+91 40 6614 7707",
   officeHref: "tel:+914066147707",
   email: "sarvesh@sarushatech.com",

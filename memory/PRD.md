@@ -25,8 +25,13 @@ Clear product categories/brands/models, quote requests by email, guided chat ass
 - Chat widget: quick replies, category drill-down, free-text keyword matching, in-chat quote form, call/store links
 - Admin (/admin): quote list with New/Contacted/Closed, catalog editor (PUT /api/admin/categories/{id})
 
+## Implemented (2026-12-26)
+- AI chat: POST /api/chat (SSE streaming, Claude Sonnet 5.5 via Emergent key, system prompt built live from DB catalog, history in `chat_messages`, 30 msgs/10 min per IP). Quick-reply buttons stay instant/guided.
+- Customer thank-you email after quote (reply-to sarvesh@sarushatech.com); admin shows alert + thank-you status
+- WhatsApp hand-off button in chat header and "Talk to a person" (wa.me/919391075707, prefilled with visitor's last questions)
+
 ## Backlog
-- P1: Connect real AI to chat (replace getReply), customer thank-you email, product pages with photos/spec PDFs
+- P1: Product pages with photos/spec PDFs
 - P2: SEO setup, case studies/client logos, WhatsApp hand-off, admin visitor stats
 
 ## Next tasks
