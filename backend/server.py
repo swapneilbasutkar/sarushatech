@@ -12,9 +12,12 @@ from typing import List, Literal, Optional
 import httpx
 from dotenv import load_dotenv
 import re
+from collections import Counter
 
-from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request
+import requests
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from pymongo import ASCENDING, DESCENDING, IndexModel
@@ -28,11 +31,13 @@ try:
     from backend.emailer import send_email
     from backend.catalog_seed import CATEGORIES
     from backend.ai_chat import stream_reply
+    from backend.storage import APP_NAME, get_object, put_object
 except ModuleNotFoundError:
     from clerk_auth import clerk_router, require_user
     from emailer import send_email
     from catalog_seed import CATEGORIES
     from ai_chat import stream_reply
+    from storage import APP_NAME, get_object, put_object
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -77,6 +82,15 @@ class Model(BaseModel):
     brand: str = ""
     name: str
     highlights: str = ""
+    specs: List[str] = []
+    photo: str = ""
+    spec_pdf: str = ""
+    spec_name: str = ""
+
+
+def model_slug(m) -> str:
+    brand, name = (m.get("brand", ""), m.get("name", "")) if isinstance(m, dict) else (m.brand, m.name)
+    return re.sub(r"[^a-z0-9]+", "-", f"{brand} {name}".lower()).strip("-")
 
 
 class Category(BaseModel):
@@ -111,10 +125,12 @@ class QuoteIn(BaseModel):
     quantity: str = Field("", max_length=40)
     message: str = Field("", max_length=2000)
     source: Literal["form", "chat"] = "form"
+    chat_session_id: str = Field("", max_length=64)
 
 
 class Quote(QuoteIn):
     model_config = ConfigDict(extra="ignore")
+    chat_transcript: List[dict] = []
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     status: Literal["New", "Contacted", "Closed"] = "New"
     email_status: str = "pending"
@@ -125,6 +141,10 @@ class Quote(QuoteIn):
 class ChatIn(BaseModel):
     session_id: str = Field(min_length=8, max_length=64)
     message: str = Field(min_length=1, max_length=1000)
+
+
+class SpecsIn(BaseModel):
+    specs: List[str] = []
 
 
 class StatusIn(BaseModel):
@@ -183,11 +203,16 @@ def _quote_html(q: Quote) -> str:
     body = "".join(f'<tr><td style="padding:6px 12px;color:#64748b;width:120px">{escape(k)}</td>'
                    f'<td style="padding:6px 12px;color:#0f172a">{escape(v)}</td></tr>' for k, v in rows)
     msg = escape(q.message or "—").replace("\n", "<br>")
+    transcript = "".join(
+        f'<p style="margin:4px 0"><strong>{"Visitor" if t.get("role") == "user" else "Assistant"}:</strong> '
+        f'{escape(t.get("content", "")[:600])}</p>' for t in q.chat_transcript)
+    transcript = (f'<tr><td style="padding:12px;background:#f5f5f2"><strong>Chat conversation</strong>{transcript}</td></tr>'
+                  if transcript else "")
     return (f'<table role="presentation" width="100%" style="font-family:Arial,sans-serif;font-size:14px">'
             f'<tr><td style="padding:20px 12px"><h2 style="margin:0 0 4px;color:#0f172a">New quote request</h2>'
             f'<p style="margin:0;color:#64748b">Submitted on the Sarusha Technologies website.</p></td></tr>'
             f'<tr><td><table role="presentation" width="100%">{body}</table></td></tr>'
-            f'<tr><td style="padding:12px"><strong>Message</strong><p style="color:#0f172a">{msg}</p></td></tr>'
+            f'<tr><td style="padding:12px"><strong>Message</strong><p style="color:#0f172a">{msg}</p></td></tr>{transcript}'
             f'<tr><td style="padding:12px"><a href="mailto:{escape(q.email)}" style="background:#e63946;color:#fff;'
             f'padding:10px 16px;text-decoration:none;border-radius:4px">Reply to {escape(q.name)}</a> '
             f'&nbsp; <a href="tel:{escape(q.phone)}" style="color:#e63946">Call {escape(q.phone)}</a></td></tr>'
@@ -243,6 +268,9 @@ async def list_categories():
 async def create_quote(data: QuoteIn, request: Request, background: BackgroundTasks):
     _rate_limit(_ip(request))
     q = Quote(**data.model_dump())
+    if q.chat_session_id:
+        q.chat_transcript = await db.chat_messages.find(
+            {"session_id": q.chat_session_id}, {"_id": 0, "role": 1, "content": 1}).sort("created_at", 1).to_list(40)
     await db.quotes.insert_one(q.model_dump())
     background.add_task(_notify, q)
     return {"id": q.id, "status": "received"}
@@ -286,11 +314,114 @@ async def admin_update_category(cat_id: str, body: CategoryUpdate, admin: dict =
     clean = body.model_dump()
     clean["brands"] = [b.strip() for b in clean["brands"] if b.strip()]
     clean["delivers"] = [d.strip() for d in clean["delivers"] if d.strip()]
+    existing = await db.categories.find_one({"id": cat_id}, {"_id": 0, "models": 1})
+    if not existing:
+        raise HTTPException(404, "Category not found")
+    old = {model_slug(m): m for m in existing.get("models", [])}
+    for m in clean["models"]:
+        prev = old.get(model_slug(m), {})
+        for k in ("specs", "photo", "spec_pdf", "spec_name"):
+            if not m.get(k) and prev.get(k):
+                m[k] = prev[k]
     doc = await db.categories.find_one_and_update({"id": cat_id}, {"$set": clean}, projection={"_id": 0},
                                                   return_document=True)
     if not doc:
         raise HTTPException(404, "Category not found")
     return Category(**doc)
+
+
+MEDIA_TYPES = {"photo": {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"},
+               "spec": {"pdf": "application/pdf"}}
+MEDIA_MAX = {"photo": 5 * 1024 * 1024, "spec": 15 * 1024 * 1024}
+
+
+async def _find_model(cat_id: str, slug: str) -> tuple[dict, int]:
+    cat = await db.categories.find_one({"id": cat_id}, {"_id": 0})
+    if not cat:
+        raise HTTPException(404, "Category not found")
+    idx = next((i for i, m in enumerate(cat.get("models", [])) if model_slug(m) == slug), -1)
+    if idx < 0:
+        raise HTTPException(404, "Model not found")
+    return cat, idx
+
+
+@api_router.put("/admin/categories/{cat_id}/models/{slug}/specs")
+async def admin_model_specs(cat_id: str, slug: str, body: SpecsIn, admin: dict = Depends(require_admin)):
+    _, idx = await _find_model(cat_id, slug)
+    specs = [s.strip()[:200] for s in body.specs if s.strip()][:40]
+    await db.categories.update_one({"id": cat_id}, {"$set": {f"models.{idx}.specs": specs}})
+    return {"specs": specs}
+
+
+@api_router.post("/admin/categories/{cat_id}/models/{slug}/{kind}")
+async def admin_model_upload(cat_id: str, slug: str, kind: Literal["photo", "spec"], file: UploadFile = File(...),
+                             admin: dict = Depends(require_admin)):
+    _, idx = await _find_model(cat_id, slug)
+    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
+    if ext not in MEDIA_TYPES[kind]:
+        raise HTTPException(400, "Photos must be JPG, PNG or WebP" if kind == "photo" else "Spec sheets must be PDF")
+    data = await file.read()
+    if len(data) > MEDIA_MAX[kind]:
+        raise HTTPException(413, f"File is too large (max {MEDIA_MAX[kind] // (1024 * 1024)} MB)")
+    path = f"{APP_NAME}/products/{cat_id}/{uuid.uuid4()}.{ext}"
+    try:
+        result = await run_in_threadpool(put_object, path, data, MEDIA_TYPES[kind][ext])
+    except requests.HTTPError as exc:
+        code = exc.response.status_code if exc.response is not None else 0
+        raise HTTPException(503, "Storage is out of credits, try again later" if code == 402 else "Upload failed, please try again")
+    await db.files.insert_one({"id": str(uuid.uuid4()), "storage_path": result["path"], "public": True, "is_deleted": False,
+                               "original_filename": file.filename, "content_type": MEDIA_TYPES[kind][ext],
+                               "size": result.get("size", len(data)), "owner_id": admin["user_id"],
+                               "created_at": datetime.now(timezone.utc).isoformat()})
+    fields = {f"models.{idx}.photo": result["path"]} if kind == "photo" else \
+        {f"models.{idx}.spec_pdf": result["path"], f"models.{idx}.spec_name": file.filename}
+    await db.categories.update_one({"id": cat_id}, {"$set": fields})
+    return {"path": result["path"]}
+
+
+@api_router.get("/media/{path:path}")
+async def media(path: str):
+    record = await db.files.find_one({"storage_path": path, "public": True, "is_deleted": False}, {"_id": 0})
+    if not record:
+        raise HTTPException(404, "File not found")
+    try:
+        data, _ = await run_in_threadpool(get_object, path)
+    except requests.HTTPError:
+        raise HTTPException(502, "File is temporarily unavailable")
+    headers = {"Cache-Control": "public, max-age=86400"}
+    if record["content_type"] == "application/pdf":
+        name = re.sub(r"[^A-Za-z0-9._ -]", "", record.get("original_filename") or "spec-sheet.pdf") or "spec-sheet.pdf"
+        headers["Content-Disposition"] = f'inline; filename="{name}"'
+    return Response(content=data, media_type=record["content_type"], headers=headers)
+
+
+@api_router.get("/admin/chat-insights")
+async def chat_insights(admin: dict = Depends(require_admin)):
+    msgs = await db.chat_messages.find({"role": "user"}, {"_id": 0, "content": 1, "session_id": 1, "created_at": 1}) \
+        .sort("created_at", -1).to_list(5000)
+    cats = await db.categories.find({}, {"_id": 0, "name": 1, "brands": 1, "models": 1}).to_list(100)
+    topics, brands = Counter(), Counter()
+    for m in msgs:
+        text = m["content"].lower()
+        for c in cats:
+            words = [w for w in re.split(r"[\s&/,]+", c["name"].lower()) if len(w) > 3 and w not in ("network", "accessories")]
+            if any(w.rstrip("s") in text for w in words) or any(b.lower() in text for b in c.get("brands", [])):
+                topics[c["name"]] += 1
+            for b in c.get("brands", []):
+                if b.lower() in text:
+                    brands[b] += 1
+    repeated = Counter(re.sub(r"[^\w\s]", "", m["content"].lower()).strip() for m in msgs)
+    week_ago = datetime.now(timezone.utc).timestamp() - 7 * 86400
+    return {
+        "total_questions": len(msgs),
+        "conversations": len({m["session_id"] for m in msgs}),
+        "last_7_days": sum(1 for m in msgs if datetime.fromisoformat(m["created_at"]).timestamp() >= week_ago),
+        "chat_quotes": await db.quotes.count_documents({"source": "chat"}),
+        "topics": [{"name": k, "count": v} for k, v in topics.most_common(13)],
+        "brands": [{"name": k, "count": v} for k, v in brands.most_common(10)],
+        "repeated": [{"question": k, "count": v} for k, v in repeated.most_common(10) if v > 1],
+        "recent": [{"question": m["content"], "created_at": m["created_at"]} for m in msgs[:40]],
+    }
 
 
 app.include_router(api_router)

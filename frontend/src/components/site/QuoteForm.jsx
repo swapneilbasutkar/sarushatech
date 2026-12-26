@@ -15,9 +15,14 @@ const Field = ({ label, children, full }) => (
 
 const inputCls = "w-full rounded-md border border-[#0B0F17]/15 bg-white px-3 py-2.5 text-[15px] text-[#0B0F17] outline-none transition-[border-color,box-shadow] placeholder:text-[#8A93A0] focus:border-[#E63946] focus:ring-2 focus:ring-[#E63946]/15";
 
-export const QuoteForm = ({ initial = {}, source = "form", compact = false, onDone, idPrefix = "quote-form" }) => {
+const SAVED = "sarusha_contact";
+const savedContact = () => {
+  try { return JSON.parse(localStorage.getItem(SAVED)) || {}; } catch { return {}; }
+};
+
+export const QuoteForm = ({ initial = {}, source = "form", compact = false, onDone, idPrefix = "quote-form", extra = {} }) => {
   const { categories } = useSite();
-  const [form, setForm] = useState({ ...EMPTY, ...initial });
+  const [form, setForm] = useState(() => ({ ...EMPTY, ...savedContact(), ...initial }));
   const [state, setState] = useState({ loading: false, error: "", done: false });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -25,7 +30,8 @@ export const QuoteForm = ({ initial = {}, source = "form", compact = false, onDo
     e.preventDefault();
     setState({ loading: true, error: "", done: false });
     try {
-      await api.post("/quotes", { ...form, source });
+      await api.post("/quotes", { ...form, source, ...extra });
+      localStorage.setItem(SAVED, JSON.stringify({ name: form.name, company: form.company, phone: form.phone, email: form.email }));
       setState({ loading: false, error: "", done: true });
       onDone?.();
     } catch (err) {

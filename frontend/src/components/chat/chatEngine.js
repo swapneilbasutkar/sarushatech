@@ -17,6 +17,7 @@ export const welcome = () => ({
 
 const byIntent = (intent, catalog) => {
   if (intent === "menu") return { text: "Sure — pick one:", actions: MENU };
+  if (intent === "lead") return { text: "I'll send this conversation to Sarvesh so he can reply with options and pricing. Just confirm how to reach you:", quote: {}, lead: true };
   if (intent === "products") {
     return {
       text: `We supply ${catalog.length} product categories. Tap one to see brands and example models:`,
@@ -71,21 +72,25 @@ const byIntent = (intent, catalog) => {
 };
 
 export const AFTER_AI = [
+  { label: "Send this chat to Sarvesh", intent: "lead" },
   { label: "Get a quote", intent: "quote" },
   { label: "Talk to a person", intent: "human" },
-  { label: "Menu", intent: "menu" },
 ];
 
 export const waLink = (messages = []) => {
-  const asked = messages.filter((m) => m.from === "user").slice(-3).map((m) => `- ${m.text}`).join("\n");
+  const asked = messages.filter((m) => m.from === "user" && m.typed).slice(-3).map((m) => `- ${m.text}`).join("\n");
   const text = asked
     ? `Hi Sarvesh, I was chatting on the Sarusha website. My questions:\n${asked}\nCan you help?`
     : "Hi Sarvesh, I'd like help with an IT requirement.";
   return `https://wa.me/${CONTACT.whatsapp}?text=${encodeURIComponent(text)}`;
 };
 
-export const getReply = async ({ intent }, catalog) => {
+export const getReply = async ({ intent }, catalog, messages = []) => {
   const reply = byIntent(intent, catalog);
+  if (reply?.lead) {
+    const asked = messages.filter((m) => m.from === "user" && m.typed).slice(-5).map((m) => `- ${m.text}`).join("\n");
+    reply.quote = { message: asked ? `Questions from the website chat:\n${asked}`.slice(0, 1900) : "" };
+  }
   return { from: "bot", ...(reply || byIntent("menu", catalog)) };
 };
 

@@ -1,5 +1,7 @@
-import { Check, Phone } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, Check, Phone } from "lucide-react";
 import { useSite } from "@/context/SiteContext";
+import { mediaUrl, modelSlug } from "@/lib/api";
 import { CONTACT } from "@/data/site";
 
 const ModelCard = ({ m, c }) => {
@@ -8,17 +10,23 @@ const ModelCard = ({ m, c }) => {
   return (
     <div data-testid={`product-item-${slug}`} className="group flex flex-col justify-between rounded-lg border border-[#0B0F17]/10 bg-[#F4F3EF] p-4 transition-[border-color,background-color] duration-200 hover:border-[#0B0F17]/30 hover:bg-white">
       <div>
+        {m.photo && <img src={mediaUrl(m.photo)} alt={m.name} loading="lazy" className="mb-3 aspect-[4/3] w-full rounded-md bg-white object-contain p-2" />}
         <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#C92A37]">{m.brand}</p>
-        <p className="font-display mt-1 text-lg font-semibold leading-snug">{m.name}</p>
+        <Link to={`/products/${c.id}/${modelSlug(m)}`} data-testid={`product-link-${slug}`} className="font-display mt-1 block text-lg font-semibold leading-snug hover:text-[#C92A37]">{m.name}</Link>
         {m.highlights && <p className="mt-1 text-sm text-[#556070]">{m.highlights}</p>}
       </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
       <button
         onClick={() => openQuote({ category: c.name, product: `${m.brand} ${m.name}`.trim() })}
         data-testid={`product-quote-btn-${slug}`}
-        className="mt-4 self-start rounded-full border border-[#0B0F17] px-3.5 py-1.5 text-sm font-semibold transition-colors hover:bg-[#0B0F17] hover:text-white"
+        className="rounded-full border border-[#0B0F17] px-3.5 py-1.5 text-sm font-semibold transition-colors hover:bg-[#0B0F17] hover:text-white"
       >
         Ask for a quote
       </button>
+      <Link to={`/products/${c.id}/${modelSlug(m)}`} data-testid={`product-details-btn-${slug}`} className="flex items-center gap-1 text-sm font-semibold hover:text-[#C92A37]">
+        Details{m.spec_pdf ? " & spec sheet" : ""} <ArrowUpRight className="h-3.5 w-3.5" />
+      </Link>
+      </div>
     </div>
   );
 };

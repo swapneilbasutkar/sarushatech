@@ -6,7 +6,7 @@ import { QuoteForm } from "@/components/site/QuoteForm";
 import { AFTER_AI, getReply, streamChat, waLink, welcome } from "./chatEngine";
 
 const sessionKey = "sarusha_chat_session";
-const getSession = () => {
+export const getSession = () => {
   let id = localStorage.getItem(sessionKey);
   if (!id) {
     id = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -35,7 +35,11 @@ const BotMessage = ({ m, onAction, idx }) => (
         ))}
       </div>
     )}
-    {m.quote && <div className="rounded-lg border border-[#0B0F17]/10 bg-white p-3.5"><QuoteForm compact source="chat" initial={m.quote} idPrefix={`chat-quote-form-${idx}`} /></div>}
+    {m.quote && (
+      <div className="rounded-lg border border-[#0B0F17]/10 bg-white p-3.5">
+        <QuoteForm compact source="chat" initial={m.quote} extra={m.lead ? { chat_session_id: getSession() } : {}} idPrefix={`chat-quote-form-${idx}`} />
+      </div>
+    )}
     {m.actions && (
       <div className="flex flex-wrap gap-1.5">
         {m.actions.map((a) => (
@@ -60,7 +64,7 @@ export const ChatWidget = () => {
 
   const ask = async (payload, label) => {
     setMessages((ms) => [...ms, { from: "user", text: label }]);
-    const reply = await getReply(payload, categories);
+    const reply = await getReply(payload, categories, messages);
     setMessages((ms) => [...ms, reply]);
   };
 
@@ -68,7 +72,7 @@ export const ChatWidget = () => {
 
   const askAI = async (text) => {
     setBusy(true);
-    setMessages((ms) => [...ms, { from: "user", text }, { from: "bot", ai: true, text: "" }]);
+    setMessages((ms) => [...ms, { from: "user", text, typed: true }, { from: "bot", ai: true, text: "" }]);
     try {
       await streamChat({ sessionId: getSession(), message: text, onDelta: (d) => patchLast((m) => ({ ...m, text: m.text + d })) });
       patchLast((m) => ({ ...m, actions: AFTER_AI }));
@@ -94,7 +98,7 @@ export const ChatWidget = () => {
           <div className="flex items-center justify-between bg-[#0B0F17] px-4 py-3.5 text-white">
             <div>
               <p className="font-display text-base font-semibold">Sarusha Assistant</p>
-              <p className="flex items-center gap-1.5 font-mono text-[11px] text-zinc-400"><span className="status-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />AI assistant · replies in seconds</p>
+              <p className="flex items-center gap-1.5 font-mono text-[11px] text-zinc-400"><span className="status-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />AI assistant · online</p>
             </div>
             <div className="flex items-center gap-1">
               <a href={waLink(messages)} target="_blank" rel="noreferrer" data-testid="chat-whatsapp-button" className="flex items-center gap-1.5 rounded-full bg-[#25D366] px-3 py-1.5 text-xs font-semibold text-[#0B0F17] transition-transform hover:-translate-y-px">

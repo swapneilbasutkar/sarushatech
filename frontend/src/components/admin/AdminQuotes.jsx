@@ -52,6 +52,14 @@ export const AdminQuotes = ({ authed }) => {
             <p className="font-medium">{q.product || q.category || "General enquiry"}{q.quantity ? ` · ${q.quantity}` : ""}</p>
             {q.product && q.category && <p className="text-[#556070]">{q.category}</p>}
             {q.message && <p className="mt-1 whitespace-pre-line text-[#3d4654]">{q.message}</p>}
+            {Array.isArray(q.chat_transcript) && q.chat_transcript.length > 0 && (
+              <details className="mt-2" data-testid="admin-quote-transcript">
+                <summary className="cursor-pointer text-xs font-semibold text-[#C92A37]">View chat ({q.chat_transcript.length} messages)</summary>
+                <div className="mt-2 max-h-64 space-y-1.5 overflow-y-auto rounded-md bg-[#F4F3EF] p-3 text-xs" data-lenis-prevent>
+                  {q.chat_transcript.map((t, i) => <p key={i}><strong>{t.role === "user" ? "Visitor" : "Assistant"}:</strong> {t.content}</p>)}
+                </div>
+              </details>
+            )}
           </div>
           <div className="md:col-span-2 md:text-right">
             <select value={q.status} onChange={(e) => setStatus(q.id, e.target.value)} data-testid="admin-status-dropdown" className={`rounded-full px-3 py-1.5 text-sm font-semibold outline-none ${TONE[q.status]}`}>

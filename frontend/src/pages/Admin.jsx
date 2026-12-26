@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, errorText } from "@/lib/api";
 import { AdminQuotes } from "@/components/admin/AdminQuotes";
 import { AdminCatalog } from "@/components/admin/AdminCatalog";
+import { AdminInsights } from "@/components/admin/AdminInsights";
 
 const Dashboard = () => {
   const { getToken } = useAuth();
@@ -51,9 +52,11 @@ const Dashboard = () => {
         <TabsList>
           <TabsTrigger value="quotes" data-testid="admin-tab-quotes">Quote requests</TabsTrigger>
           <TabsTrigger value="catalog" data-testid="admin-tab-catalog">Products</TabsTrigger>
+          <TabsTrigger value="insights" data-testid="admin-tab-insights">Chat insights</TabsTrigger>
         </TabsList>
         <TabsContent value="quotes"><AdminQuotes authed={authed} /></TabsContent>
         <TabsContent value="catalog"><AdminCatalog authed={authed} /></TabsContent>
+        <TabsContent value="insights"><AdminInsights authed={authed} /></TabsContent>
       </Tabs>
     </div>
   );

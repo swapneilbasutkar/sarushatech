@@ -11,6 +11,7 @@ import { ChatWidget } from "@/components/chat/ChatWidget";
 import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
 import Home from "@/pages/Home";
 import Products from "@/pages/Products";
+import ProductDetail from "@/pages/ProductDetail";
 import Contact from "@/pages/Contact";
 import Admin from "@/pages/Admin";
 import { SignInPage, SignUpPage } from "@/pages/AuthPages";
@@ -44,6 +45,7 @@ function App() {
             <Route element={<Shell />}>
               <Route path="/" element={<Home />} />
               <Route path="/products" element={<Products />} />
+              <Route path="/products/:catId/:slug" element={<ProductDetail />} />
               <Route path="/contact" element={<Contact />} />
               <Route element={<Team />}>
                 <Route path="/admin" element={<Admin />} />

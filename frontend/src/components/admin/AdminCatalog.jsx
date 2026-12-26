@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api, errorText } from "@/lib/api";
 import { useSite } from "@/context/SiteContext";
+import { ModelMedia } from "./ModelMedia";
 
 const toForm = (c) => ({
   name: c.name, short: c.short || "", description: c.description || "",
@@ -68,7 +69,10 @@ export const AdminCatalog = ({ authed }) => {
           </button>
         ))}
       </div>
-      <div className="md:col-span-8">{current && <Editor key={current.id} c={current} authed={authed} onSaved={refresh} />}</div>
+      <div className="space-y-4 md:col-span-8">
+        {current && <Editor key={current.id} c={current} authed={authed} onSaved={refresh} />}
+        {current && <ModelMedia key={`media-${current.id}`} c={current} authed={authed} onSaved={refresh} />}
+      </div>
     </div>
   );
 };
